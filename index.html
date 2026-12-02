@@ -76,11 +76,24 @@ m=h.match(/^([\d-]+)\s*reps/i);if(m)return m[1].split('-').map(Number);
 const s=+((h.match(/(\d+)\s*sets?/i)||[])[1]||0),n=+((b.items[0]||'').match(/^(\d+)\s/)||[])[1]||0;return s&&n?Array(s).fill(n):[]}
 function sig(b){const wn=(b.notes.join(' ').match(/Weight:[^.]*/i)||[''])[0];return(b.head+b.items.join('|')+(/%/.test(wn)?wn:'')).toLowerCase().replace(/[^a-z0-9%\/|]/g,'')}
 const e1=(w,r)=>r==1?w:w*(1+r/30);
+const l2k=x=>({45:20,65:30}[Math.round(x)]??Math.round(x*KG));
+function cvt(t,bw,f){const P=(a,b)=>+(f?b:a),h=x=>Math.round(x*KG*2)/2;
+t=t.replace(/(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)(?:#|\s*(?:lbs?|pounds?)\b)/gi,(m,a,b)=>l2k(P(a,b))+' kg');
+t=t.replace(/(\d+)\s*[-–]\s*(\d+)(?:#|\s*(?:lbs?|pounds?)\b)/gi,(m,a,b)=>h(a)+'–'+h(b)+' kg');
+t=t.replace(/(\d+(?:\.\d+)?)(?:#|\s*(?:lbs?|pounds?)\b)/gi,(m,a)=>l2k(+a)+' kg');
+t=t.replace(/(\d+)\/(\d+)\s*(?:["”]|\s+in\b)/gi,(m,a,b)=>Math.round(P(a,b)*2.54)+' cm');
+t=t.replace(/(\d+)\s*["”]/g,(m,a)=>Math.round(a*2.54)+' cm');
+t=t.replace(/(\d+)\/(\d+)(?=\s*(?:m\b|cal))/g,(m,a,b)=>P(a,b));
+return t.replace(/\bBW\/70%BW\b/g,bw?(f?Math.round(bw*.7):bw)+' kg':'BW')}
+function wkSum(U,d){const x=new Date(d+'T12:00'),o=(x.getDay()+6)%7;x.setDate(x.getDate()-o);const ds=[];for(let i=0;i<7;i++){ds.push(x.toLocaleDateString('sv'));x.setDate(x.getDate()+1)}
+let days=0,blk=0,sets=0,vol=0;ds.forEach(k=>{const s=U.sc[k];if(!s)return;const bs=Object.values(s.b||{});if(bs.length||s.feel)days++;blk+=bs.length;bs.forEach(b=>(b.sets||[]).forEach(z=>{if(z.w&&z.r){sets++;vol+=z.w*z.r}}))});
+return{from:ds[0],days,blk,sets,vol:Math.round(vol)}}
+
 const nrm=s=>s.toLowerCase().replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim().replace(/s$/,'');
 function merge(a,b){const o=JSON.parse(JSON.stringify(a));b=b||{};
 for(const d in b.sc||{})if(!o.sc[d]||(b.sc[d].u||0)>(o.sc[d].u||0))o.sc[d]=b.sc[d];
 for(const k in b.prs||{})if(!o.prs[k]||(b.prs[k].u||0)>(o.prs[k].u||0))o.prs[k]=b.prs[k];
-if((b.su||0)>(o.su||0)){o.bw=b.bw;o.bar=b.bar;o.inc=b.inc;o.su=b.su}return o}
+if((b.su||0)>(o.su||0)){o.bw=b.bw;o.bar=b.bar;o.inc=b.inc;o.sx=b.sx;o.su=b.su}return o}
 function tguess(t){let m;
 if(/tabata/i.test(t))return{mode:'int',ir:8,iw:20,irs:10};
 if(m=t.match(/(\d+)\s*min(?:ute)?s?\s*(?:alternating\s*)?EMOM/i))return{mode:'emom',er:+m[1],ei:60};
@@ -105,7 +118,7 @@ const today=()=>new Date().toLocaleDateString('sv'),add=(d,n)=>{const x=new Date
 const rest=d=>[0,4].includes(new Date(d+'T12:00').getDay()),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 V.date=today();V.hm=LS('hv')||'l';V.cm=today().slice(0,7);
 let TC=Object.assign({mode:'amrap',am:12,cap:0,er:10,ei:60,ir:8,iw:20,irs:10,prep:10,voice:1},LS('tc')||{}),TT='',TB=null,TCtx='set',PRE=null,RN=null,AC=null;
-function cv(t){t=t.replace(/(\d+)\/(\d+)#/g,(m,a)=>Math.round(a*KG)+' kg').replace(/(\d+)\/(\d+)(?=\s*(?:m\b|cal|[”"]))/g,'$1');return t.replace(/\bBW\/70%BW\b/g,U.bw?U.bw+' kg':'BW')}
+const cv=t=>cvt(t,U.bw,U.sx=='f');
 function toast(m){const t=$('#ts');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3500)}
 function sheet(h){const s=$('#sh');s.innerHTML='<div>'+h+'<button data-a="x">Close</button></div>';s.style.display='flex'}
 const closeSheet=()=>{$('#sh').style.display='none';$('#sh').innerHTML=''};
@@ -158,16 +171,16 @@ for(let i=0;i<off;i++)h+='<div class="cd x"></div>';
 for(let d=1;d<=dim;d++){const ds=`${y}-${p2(m)}-${p2(d)}`,w=W.workouts[ds],s=U.sc[ds],n=s?Object.keys(s.b||{}).length:0;if(w)nw++;if(n)nl++;
 h+=`<div class="cd ${w?'hw':''} ${n?'lg':''} ${ds==today()?'td':''}" data-a="go" data-d="${ds}"><span>${d}</span><i>${s?.feel?EM[s.feel]:n?'✓':w?'•':''}</i></div>`}
 return h+`</div><div class="nt" style="margin-top:8px">${nw} workouts · ${nl} with scores</div>`}
-function vHist(){let h=banner()+`<select id="hmode" style="width:auto"><option value="l" ${V.hm=='l'?'selected':''}>Single lines</option><option value="m" ${V.hm=='m'?'selected':''}>Month</option></select>`;
+function vHist(){const ws=wkSum(U,today());let h=banner()+`<div class="card"><b>This week</b> <span class="nt">(from ${ws.from})</span><div>${ws.days} days logged · ${ws.blk} blocks · ${ws.sets} sets · ${ws.vol} kg lifted</div></div>`+`<select id="hmode" style="width:auto"><option value="l" ${V.hm=='l'?'selected':''}>Single lines</option><option value="m" ${V.hm=='m'?'selected':''}>Month</option></select>`;
 if(V.hm=='m')h+=vCal();else{const ds=[...new Set([...Object.keys(W.workouts),...Object.keys(U.sc)])].sort().reverse();
 h+=ds.length?ds.map(d=>{const s=U.sc[d],n=s?Object.keys(s.b||{}).length:0;return`<div class="row" data-a="go" data-d="${d}"><span>${d} ${new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short'})}${W.workouts[d]?.cycle?' · '+E(W.workouts[d].cycle):''}</span><span>${n?n+' logged ':''}${EM[s?.feel||0]}</span></div>`}).join(''):'<div class="card">Nothing yet.</div>'}
 $('#app').innerHTML=h}
 function lh(){const M={};Object.keys(U.sc).sort().forEach(d=>Object.values(U.sc[d].b||{}).forEach(b=>(b.sets||[]).forEach(x=>{const k=nrm(x.l||'');if(!k||!x.w||!x.r)return;(M[k]=M[k]||{n:x.l,rows:[]}).rows.push({d,w:x.w,r:x.r})})));return M}
-function vLifts(){let h='<div class="card"><b>My 1RMs (kg)</b>'+LIFTS.map(([k,n])=>`<div class="row"><span>${n}${U.prs[k]?`<br><small class="nt">set ${U.prs[k].d||new Date(U.prs[k].u).toLocaleDateString('sv')}${U.prs[k].h?.length?' · prev '+U.prs[k].h.slice(-3).reverse().map(x=>x.v+' kg ('+x.d+')').join(', '):''}</small>`:''}</span><input style="width:90px;margin:0" type="number" inputmode="decimal" data-pr="${k}" value="${U.prs[k]?.v||''}"></div>`).join('')+'<div class="nt">Typed PRs are dated today; PRs accepted from a logged set use that workout date. Back squat % are calculated on T1RM (90% of this) when the programme says so.</div></div><div class="sec">Logged lifts</div>';
+function vLifts(){let h='<div class="card"><b>My 1RMs (kg)</b>'+LIFTS.map(([k,n])=>`<div class="row"><span>${n}${U.prs[k]?`<br><small class="nt">set ${U.prs[k].d||new Date(U.prs[k].u).toLocaleDateString('sv')}${U.prs[k].h?.length?' · prev '+U.prs[k].h.slice(-3).reverse().map(x=>x.v+' kg ('+x.d+')').join(', '):''}</small>`:''}</span><span style="display:flex;gap:6px"><input style="width:130px;margin:0" type="date" data-prd="${k}" value="${U.prs[k]?.d||''}"><input style="width:80px;margin:0" type="number" inputmode="decimal" data-pr="${k}" value="${U.prs[k]?.v||''}"></span></div>`).join('')+'<div class="nt">Typed PRs use the date field (today if empty); PRs accepted from a logged set use that workout date. Back squat % are calculated on T1RM (90% of this) when the programme says so.</div></div><div class="sec">Logged lifts</div>';
 const M=lh(),ks=Object.keys(M);h+=ks.length?ks.map(k=>`<div class="row" data-a="lift" data-k="${E(k)}"><span>${E(M[k].n)}</span><span>best ${Math.max(...M[k].rows.map(r=>r.w))} kg</span></div>`).join(''):'<div class="nt">Log sets in a workout to see history here.</div>';$('#app').innerHTML=h}
-function vSet(){TCtx='set';$('#app').innerHTML=`<div class="card"><b>Profile: ${pname()}</b><div class="nt">PRs, scores and bodyweight are separate for each profile. GitHub connection is shared on this phone.</div><button data-a="pfsw">Switch profile</button></div><div class="card"><b>⏱ Timer</b>${tform()}</div><div class="card"><b>Training</b>Bodyweight (kg)<input id="bw" type="number" inputmode="decimal" value="${U.bw||''}">Bar weight (kg)<input id="bar" type="number" value="${U.bar}">Load increment (kg)<input id="inc" type="number" step="0.5" value="${U.inc}"></div>
+function vSet(){TCtx='set';$('#app').innerHTML=`<div class="card"><b>Profile: ${pname()}</b><div class="nt">PRs, scores and bodyweight are separate for each profile. GitHub connection is shared on this phone.</div><button data-a="pfsw">Switch profile</button></div><div class="card"><b>⏱ Timer</b>${tform()}</div><div class="card"><b>Training</b>Bodyweight (kg)<input id="bw" type="number" inputmode="decimal" value="${U.bw||''}">Bar weight (kg)<input id="bar" type="number" value="${U.bar}">Load increment (kg)<input id="inc" type="number" step="0.5" value="${U.inc}">Rx weights shown for<select id="sx"><option value="m" ${U.sx=='f'?'':'selected'}>Male (first number)</option><option value="f" ${U.sx=='f'?'selected':''}>Female (second number)</option></select></div>
 <div class="card"><b>GitHub</b><input id="repo" placeholder="user/pj-data" value="${E(G.repo||'')}"><input id="tok" type="password" placeholder="Token" value="${E(G.token||'')}"><button class="pri" data-a="gs">Save & load</button></div><div class="card"><b>Load older workouts</b><div class="nt">⟳ Sync (top) is the fast daily update. Use this once to fetch past weeks.</div>From date<input id="since" type="date" value="2026-08-24"><button data-a="bf">Load older workouts</button></div>
-<div class="card"><b>Backup</b><div class="nt">Your scores also live in data/user.json in your private repo.</div><button data-a="dl">Download .json</button><button data-a="cp">Copy to clipboard</button><textarea id="rt" placeholder="Paste a backup here to restore…"></textarea><input id="rf" type="file" accept=".json"><button data-a="rs">Restore</button></div>`}
+<div class="card"><b>Backup</b><div class="nt">Your scores also live in data/user-${PF}.json in your private repo.</div><button data-a="dl">Download .json</button><button data-a="cp">Copy to clipboard</button><textarea id="rt" placeholder="Paste a backup here to restore…"></textarea><input id="rf" type="file" accept=".json"><button data-a="rs">Restore</button></div>`}
 function vProf(){$('#app').innerHTML='<div class="card" style="text-align:center"><h2>Who is training?</h2>'+PROFILES.map(([k,n])=>`<button class="pfb" data-a="pf" data-p="${k}">${n}</button>`).join('')+'</div>'}
 function render(){$('#pb').textContent=PF?'👤 '+pname():'';document.querySelector('nav').style.display=PF?'flex':'none';if(!PF)return vProf();document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==V.tab));({w:vDay,h:vHist,l:vLifts,s:vSet})[V.tab]()}
 // ---- timer
@@ -213,7 +226,8 @@ function closeT(){if(RN){clearInterval(RN.iv);try{RN.wl&&RN.wl.release()}catch(e
 // ---- actions
 const dy=d=>U.sc[d]=U.sc[d]||{b:{}},touch=d=>{U.sc[d].u=Date.now();save()};
 const srow=r=>`<div class="sr"><input class="l" placeholder="Lift" value="${E(r.l||'')}"><input class="w" type="number" step="0.5" inputmode="decimal" placeholder="kg" value="${r.w??''}"><input class="r" type="number" inputmode="numeric" placeholder="reps" value="${r.r??''}"></div>`;
-function prefill(b){const L=loads(b);if(!L||!L.keys.length)return[];const[nm,k]=L.keys[0],rp=L.rp||reps(b),n=Math.max(L.ps.length,rp.length,1);
+function lastW(l){const M=lh()[nrm(l)];return M?M.rows[M.rows.length-1].w:''}
+function prefill(b){const L=loads(b);if(!L||!L.keys.length){if(L)return[];const h=b.head.replace(/\s*[–-]\s*\d+\s*reps?.*$/i,'').trim(),nm=lk(h)?h.replace(/\s*\(.*?\)/g,''):'';if(!nm)return[];const r=+((b.items.join(' ')+' '+b.head).match(/(\d+)\s*reps?/i)||[])[1]||'';return[{l:nm,w:lastW(nm),r}]}const[nm,k]=L.keys[0],rp=L.rp||reps(b),n=Math.max(L.ps.length,rp.length,1);
 return Array.from({length:n},(_,i)=>({l:nm,w:calc(U.prs[k]?.v,L.ps[i]??L.ps[0],L.t,U.inc||1),r:rp[i]??rp[0]??''}))}
 function setPR(k,v,d){const o=U.prs[k];if(o&&o.v==v)return;U.prs[k]={v,d:d||today(),u:Date.now(),h:(o?.h||[]).concat(o?[{v:o.v,d:o.d||new Date(o.u).toLocaleDateString('sv')}]:[])};U.su=Date.now();save()}
 const ACT={
@@ -260,7 +274,9 @@ document.addEventListener('change',e=>{const t=e.target;
 if(t.id=='dn'){dy(V.date).note=t.value;touch(V.date)}
 else if(t.id=='hmode'){V.hm=t.value;SV('hv',V.hm);render()}
 else if(t.dataset.tf)TC[t.dataset.tf]=+t.value
-else if(t.dataset.pr){const v=+t.value;if(v>0)setPR(t.dataset.pr,v)}
+else if(t.dataset.pr){const v=+t.value,dd=t.parentNode.querySelector('[data-prd]').value;if(v>0)setPR(t.dataset.pr,v,dd||undefined)}
+else if(t.dataset.prd){const o=U.prs[t.dataset.prd];if(o&&t.value){o.d=t.value;o.u=Date.now();save()}}
+else if(t.id=='sx'){U.sx=t.value;U.su=Date.now();save();render()}
 else if(['bw','bar','inc'].includes(t.id)){U[t.id]=+t.value||null;if(t.id!='bw'&&!U[t.id])U[t.id]=t.id=='bar'?20:1;U.su=Date.now();save()}
 else if(t.id=='rf'&&t.files[0])t.files[0].text().then(x=>{$('#rt').value=x})});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
