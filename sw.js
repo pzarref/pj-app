@@ -1,5 +1,5 @@
 // Bump V on every release that changes cached files; old caches are deleted on activate.
-const V='pj-v2',F=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+const V='pj-v3',F=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(F)));self.skipWaiting()});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!=V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 // Network-first for the app shell only (same origin, GET). Only the fixed files above are ever stored, so the cache cannot grow.

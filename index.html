@@ -45,9 +45,9 @@ details summary{cursor:pointer;color:var(--a);font-weight:700;margin:14px 0 4px;
 <script>
 //PURE-START
 const KG=0.4536;
-const LIFTS=[['snatch','Snatch'],['psn','Power Snatch'],['clean','Clean'],['pcl','Power Clean'],['jerk','Jerk'],['cj','Clean & Jerk'],['bsq','Back Squat'],['fsq','Front Squat'],['ohs','Overhead Squat'],['dl','Deadlift'],['bench','Bench Press'],['pp','Push Press'],['press','Shoulder Press']];
+const LIFTS=[['snatch','Snatch'],['psn','Power Snatch'],['clean','Clean'],['pcl','Power Clean'],['jerk','Jerk'],['cj','Clean & Jerk'],['bsq','Back Squat'],['fsq','Front Squat'],['ohs','Overhead Squat'],['dl','Deadlift'],['bench','Bench Press'],['pp','Push Press'],['press','Shoulder Press'],['thr','Thruster'],['clu','Cluster']];
 function lk(n){n=n.toLowerCase();if(/dumbbell|\bdb\b/.test(n))return null;
-if(/clean\s*(&|and)\s*jerk/.test(n))return'cj';if(/overhead squat/.test(n))return'ohs';
+if(/thruster/.test(n))return'thr';if(/cluster/.test(n))return'clu';if(/clean\s*(&|and)\s*jerk/.test(n))return'cj';if(/overhead squat/.test(n))return'ohs';
 if(/power snatch/.test(n))return'psn';if(/snatch/.test(n))return'snatch';
 if(/power clean/.test(n))return'pcl';if(/clean/.test(n))return'clean';if(/jerk/.test(n))return'jerk';
 if(/back squat/.test(n))return'bsq';if(/front squat/.test(n))return'fsq';if(/deadlift/.test(n))return'dl';
@@ -60,12 +60,12 @@ else if(/^(even|odd) min:/i.test(l)){if(!c)nb();c.items.push('— '+l);c.iv.push
 else if(!/:\s*$/.test(l)&&l.length<80&&!/^(weight\s*:|rest\b|goal\s*:|note\s*:)/i.test(l)&&(s.lines[li+1]||'').startsWith('•')){let pre=[];if(c&&!c.items.length&&!c.head){pre=c.notes;c=null}nb();c.head=l;c.pre=pre}
 else if(/:\s*$/.test(l)&&!/^(weight|goal|note)/i.test(l)){if(!c||c.items.length||c.notes.length)nb();c.head+=(c.head?' ':'')+l}
 else{if(!c)nb();c.notes.push(l)}});push()});return out}
-function loads(b){const nt=b.notes.join(' ');const m=nt.match(/(?:Weight|Recommended percentages):\s*(.+?)\s+of\s+(T?)1RMs?\b\s*([A-Za-z ]*)/i);let ps,t=false,ex='',rp=null;
+function loads(b){const nt=b.notes.join(' ');const m=nt.match(/(?:Weight|Recommended percentages):\s*(.+?%)\s+(?:of\s+)?(T?)1\s*RMs?\b\s*(?:of\s+)?([A-Za-z& ]*)/i);let ps,t=false,ex='',rp=null;
 if(m){ps=[...m[1].matchAll(/(\d+(?:\.\d+)?)%/g)].map(x=>+x[1]);t=!!m[2];ex=m[3].trim()}
-else{ps=[];rp=[];b.items.forEach(it=>{const q=it.match(/^(\d+)\+?\s*(?:sets?:\s*(\d+)\s*)?(?:reps?|steps?)\s+at\s+(.+)$/i)||it.match(/^(\d+)\s*sets?:\s*(\d+)\s*reps?\s+at\s+(.+)$/i);if(!q)return;const pp=[...q[3].matchAll(/(\d+(?:\.\d+)?)%/g)].map(x=>+x[1]);const r=+(q[2]||q[1]);pp.forEach(p=>{ps.push(p);rp.push(r)});const e=q[3].match(/1\s*RM\s+of\s+([A-Za-z ]+)/i);if(e)ex=e[1].trim()});if(!rp.length)rp=null}
+else{ps=[];rp=[];b.items.forEach(it=>{const so=it.match(/^(\d+)\s*sets?\s+of\s+(\d+)\+?\s*(?:reps?|steps?)\s+at\s+(.+)$/i),q=so||it.match(/^(\d+)\+?\s*(?:sets?:\s*(\d+)\s*)?(?:reps?|steps?)\s+at\s+(.+)$/i)||it.match(/^(\d+)\s*sets?:\s*(\d+)\s*reps?\s+at\s+(.+)$/i);if(!q)return;const pp=[...q[3].matchAll(/(\d+(?:\.\d+)?)%/g)].map(x=>+x[1]);const r=+(q[2]||q[1]),n=so&&pp.length==1?+so[1]:1;pp.forEach(p=>{for(let j=0;j<n;j++){ps.push(p);rp.push(r)}});const e=q[3].match(/1\s*RM\s+of\s+([A-Za-z ]+)/i);if(e)ex=e[1].trim()});if(!rp.length)rp=null}
 if(!ps||!ps.length)return null;
 const keys=[];
-if(ex){const k=lk(ex);if(k)keys.push([ex,k])}
+if(ex){const k=lk(ex);if(k)keys.push([ex,k]);else if(m)return{ps,t,keys,rp}}
 if(!keys.length&&!m){const k=lk(b.head);if(k)keys.push([b.head.replace(/\s*\+.*$/,''),k])}
 if(!keys.length)b.items.forEach(it=>{const nm=it.replace(/^[\d\s]+/,'').replace(/\(.*?\)/g,'').trim();const k=lk(nm);if(k&&!keys.some(x=>x[1]==k))keys.push([nm,k])});
 return{ps,t,keys,rp}}
@@ -81,8 +81,7 @@ function cvt(t,bw,f){const P=(a,b)=>+(f?b:a),h=x=>Math.round(x*KG*2)/2;
 t=t.replace(/(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)(?:#|\s*(?:lbs?|pounds?)\b)/gi,(m,a,b)=>l2k(P(a,b))+' kg');
 t=t.replace(/(\d+)\s*[-–]\s*(\d+)(?:#|\s*(?:lbs?|pounds?)\b)/gi,(m,a,b)=>h(a)+'–'+h(b)+' kg');
 t=t.replace(/(\d+(?:\.\d+)?)(?:#|\s*(?:lbs?|pounds?)\b)/gi,(m,a)=>l2k(+a)+' kg');
-t=t.replace(/(\d+)\/(\d+)\s*(?:["”]|\s+in\b)/gi,(m,a,b)=>Math.round(P(a,b)*2.54)+' cm');
-t=t.replace(/(\d+)\s*["”]/g,(m,a)=>Math.round(a*2.54)+' cm');
+t=t.replace(/(\d+)\/(\d+)\s*(?:["”]|\s+in\b)/gi,(m,a,b)=>P(a,b)+'”');
 t=t.replace(/(\d+)\/(\d+)(?=\s*(?:m\b|cal))/g,(m,a,b)=>P(a,b));
 return t.replace(/\bBW\/70%BW\b/g,bw?(f?Math.round(bw*.7):bw)+' kg':'BW')}
 function wkSum(U,d){const x=new Date(d+'T12:00'),o=(x.getDay()+6)%7;x.setDate(x.getDate()-o);const ds=[];for(let i=0;i<7;i++){ds.push(x.toLocaleDateString('sv'));x.setDate(x.getDate()+1)}
@@ -145,9 +144,9 @@ const t=today();if(!W.workouts[t]&&!rest(t)&&age!==null)m.push("Today's workout 
 return m.map(x=>`<div class="warn">${E(x)}</div>`).join('')}
 function repIdx(){const R={};Object.keys(W.workouts).sort().forEach(d=>blocks(W.workouts[d]).forEach(b=>{if(/warm|cool/i.test(b.sec)||!b.items.length)return;(R[sig(b)]=R[sig(b)]||[]).push({d,i:b.i})}));return R}
 function chips(b,L){if(!L)return'';let h='<div class="chips">';
-if(!L.keys.length)return h+L.ps.map(p=>`<button disabled>${p}%</button>`).join('')+'</div>';
+if(!L.keys.length)return h+[...new Set(L.ps)].map(p=>`<button disabled>${p}%</button>`).join('')+'</div>';
 L.keys.forEach(([nm,k])=>{const pr=U.prs[k]?.v;h+=`<b>${E(nm)} · ${L.t?'% of T1RM (90% of 1RM)':'% of 1RM'}${pr?'':' – <a href="#" data-a="tab" data-t="l" style="color:var(--a)">set PR</a>'}</b>`;
-L.ps.forEach(p=>{const w=calc(pr,p,L.t,U.inc||1);h+=`<button data-a="pl" data-w="${w||''}">${w?`<b style="display:inline;color:var(--t)">${w} kg</b> <small>${p}%</small>`:p+'%'}</button>`})});return h+'</div>'}
+[...new Set(L.ps)].forEach(p=>{const w=calc(pr,p,L.t,U.inc||1);h+=`<button data-a="pl" data-w="${w||''}">${w?`<b style="display:inline;color:var(--t)">${w} kg</b> <small>${p}%</small>`:p+'%'}</button>`})});return h+'</div>'}
 function bHTML(b,d,R){const sc=!/warm|cool/i.test(b.sec),L=loads(b),S=((U.sc[d]||{}).b||{})[b.i];let h='<div class="blk">';(b.pre||[]).forEach(n=>h+=`<div class="nt">${E(cv(n))}</div>`);
 if(b.head)h+=`<div class="hd">${E(cv(b.head))}</div>`;b.items.forEach((i,x)=>h+=b.iv[x]?`<div class="it" data-a="vid" data-v="${b.iv[x]}" data-n="${E(cv(i))}" style="cursor:pointer"><span style="color:var(--a)">▶</span> ${E(cv(i))}</div>`:`<div class="it">${E(cv(i))}</div>`);h+=chips(b,L);
 b.notes.forEach(n=>h+=`<div class="nt">${E(cv(n))}</div>`);
